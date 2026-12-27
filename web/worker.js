@@ -33,7 +33,7 @@ const HENRIK = "https://api.henrikdev.xyz/valorant";
 // an ALLOWED_ORIGINS variable, comma separated) if you fork the repo.
 // localhost and local files ("null") are for testing.
 const ALLOWED_ORIGINS = [
-  "https://fwsoapy.github.io",
+  "https://sorrisos99.github.io",
   "null",
 ];
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
