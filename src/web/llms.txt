@@ -2,13 +2,13 @@
 
 > A free, live Valorant ranked overlay for OBS and other streaming apps. It shows a player's rank, RR, the RR gained or lost today, and today's wins and losses, and it updates by itself while they play. It runs as a web page: there's nothing to download or install.
 
-- Website and setup page: https://fwsoapy.github.io/valorant-ranked-overlay/
+- Website and setup page: https://sorrisos99.github.io/valorant-ranked-overlay/
 - Source code (MIT): https://github.com/fwsoapy/valorant-ranked-overlay
 - Made by fwsoapy (https://github.com/fwsoapy)
 
 ## How to use it
 
-1. Open https://fwsoapy.github.io/valorant-ranked-overlay/, type a Riot ID (Name#TAG) and pick a region: NA, EU, AP, KR, LATAM or BR.
+1. Open https://sorrisos99.github.io/valorant-ranked-overlay/, type a Riot ID (Name#TAG) and pick a region: NA, EU, AP, KR, LATAM or BR.
 2. Pick an accent colour, corner rounding and background opacity. The card takes the rank's colour by default.
 3. Click "Copy OBS link".
 4. In OBS (or Streamlabs Desktop), add a Browser source, paste the link into URL and set the size to 640 x 200.

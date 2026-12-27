@@ -4,7 +4,7 @@ A free, live Valorant ranked overlay for streamers. It shows your **rank**, your
 
 It runs as a website. You don't download, install or run anything on your PC, so there are no antivirus warnings and nothing to keep updated.
 
-### 👉 [Open Valorant Ranked Overlay](https://fwsoapy.github.io/valorant-ranked-overlay/)
+### 👉 [Open Valorant Ranked Overlay](https://sorrisos99.github.io/valorant-ranked-overlay/)
 
 ![Valorant ranked overlay showing Diamond 2, 62 RR, +34 RR today and 3 wins, 1 loss](images/overlay-diamond.png)
 
@@ -25,7 +25,7 @@ It runs as a website. You don't download, install or run anything on your PC, so
 
 ## Set it up
 
-1. Open the [website](https://fwsoapy.github.io/valorant-ranked-overlay/), type your Riot ID (like `Name#TAG`) and pick your region.
+1. Open the [website](https://sorrisos99.github.io/valorant-ranked-overlay/), type your Riot ID (like `Name#TAG`) and pick your region.
 2. Pick an accent colour and tweak the card. The preview shows demo numbers until your Riot ID is in, then your real ones.
 3. Click **Copy OBS link**.
 4. In OBS, add a **Browser** source, paste the link into **URL**, set the size to **640 x 200**, and click OK.

@@ -30,7 +30,7 @@
   'use strict';
 
   var VERSION = '1.0.0';
-  var DEFAULT_PROXY = 'https://valorant-ranked-proxy.fwsoapy-gaming.workers.dev';
+  var DEFAULT_PROXY = 'https://valorant-ranked-proxy.eorootastavida.workers.dev';
 
   var REFRESH_DEFAULT_MS = 2 * 60 * 1000;
   var REFRESH_MIN_MS = 60 * 1000;
