@@ -154,6 +154,25 @@ test('a rank-protected loss counts as a loss, and a match is only counted once',
   assert.deepEqual([v.rr_change, v.wins, v.losses, v.draws, v.games], [24, 3, 3, 0, 6]);
 });
 
+test('the last five games, newest first, whatever the window or a Reset', () => {
+  const p = payload('diamond');
+  const now = at('2026-11-10T22:00:00Z');
+  const v = summarize(p, now, 'session', now);
+  assert.equal(v.games, 0);
+  assert.deepEqual(v.recent.map((g) => g.rr), [15, -18, 22, 0, -14]);
+  assert.deepEqual(v.recent.map((g) => g.result), ['win', 'loss', 'win', 'draw', 'loss']);
+  assert.equal(v.recent[0].t, at('2026-11-10T21:10:00Z'));
+  assert.deepEqual(summarize(null, now, 'session', null).recent, []);
+});
+
+test('config: animations, last games and language', () => {
+  const d = E.parseConfig(CFG);
+  assert.deepEqual([d.anim, d.last, d.lang], [true, true, 'pt']);
+  const c = E.parseConfig(CFG + '&anim=0&last=0&lang=en');
+  assert.deepEqual([c.anim, c.last, c.lang], [false, false, 'en']);
+  assert.equal(E.parseConfig(CFG + '&lang=xx').lang, 'pt');
+});
+
 test('Immortal: RR without a bar, and the leaderboard spot', () => {
   const v = summarize(payload('immortal'), at('2026-11-10T22:00:00Z'), 'session', null);
   assert.equal(v.tier_name, 'Immortal 2');

@@ -72,6 +72,7 @@
             font-size: 20px;
             line-height: 1.25;
             color: rgba(255, 255, 255, 0.78);
+            font-variant-numeric: tabular-nums;
         }
         .sub b { color: #ffffff; font-weight: 700; }
 
@@ -88,16 +89,14 @@
             width: 0;
             border-radius: 99px;
             background: rgb(var(--light-rgb));
-            transition: width 0.4s ease;
         }
         html.top .bar { display: none; }
 
         .side {
+            position: relative;
             align-self: stretch;
             display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 5px;
+            align-items: center;
             margin-left: 4px;
             padding-left: 22px;
             border-left: 2px solid rgba(var(--accent-rgb), 0.28);
@@ -109,7 +108,54 @@
         .side b { font-weight: 700; color: #ffffff; }
         .side .session-pos { color: #4fdc8b; }
         .side .session-neg { color: #ff6b78; }
+        .lines {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-variant-numeric: tabular-nums;
+        }
         html.no-wl .wl-line { display: none; }
+
+        /* The last five games, newest on the right. */
+        .last { display: flex; gap: 5px; margin-top: 4px; }
+        .last:empty, html.no-last .last { display: none; }
+        .last i { width: 18px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.45); }
+        .last .win { background: #4fdc8b; }
+        .last .loss { background: #ff6b78; }
+
+        /* A game just ended: the card glows, and its RR takes the place of
+           today's numbers for a moment. */
+        .glow { position: absolute; inset: -2px; border-radius: var(--radius); pointer-events: none; opacity: 0; }
+        .glow.win { --g: 79, 220, 139; animation: glow 2.4s ease-out; }
+        .glow.loss { --g: 255, 107, 120; animation: glow 2.4s ease-out; }
+        .glow.up { --g: var(--light-rgb); animation: glow 3.4s ease-out; }
+        .glow.win, .glow.loss, .glow.up { box-shadow: 0 0 14px 2px rgba(var(--g), 0.8), inset 0 0 28px rgba(var(--g), 0.4); }
+        .delta {
+            position: absolute;
+            inset: 0 0 0 22px;
+            display: flex;
+            align-items: center;
+            font-weight: 700;
+            font-size: 40px;
+            opacity: 0;
+        }
+        .delta.win { color: #4fdc8b; }
+        .delta.loss { color: #ff6b78; }
+        .side.play .delta { animation: delta 2.6s ease-out; }
+        .side.play .lines { animation: lines 2.6s ease-out; }
+        .rank-icon.up { animation: rank-up 1s cubic-bezier(0.2, 0.8, 0.3, 1.2); }
+        @keyframes glow { 0% { opacity: 0; } 14% { opacity: 1; } 100% { opacity: 0; } }
+        @keyframes delta {
+            0% { opacity: 0; transform: translateX(-14px); }
+            12%, 72% { opacity: 1; transform: none; }
+            84%, 100% { opacity: 0; transform: translateY(-10px); }
+        }
+        @keyframes lines { 0% { opacity: 1; } 8%, 80% { opacity: 0; } 100% { opacity: 1; } }
+        @keyframes rank-up {
+            0% { opacity: 0; transform: scale(0.4) rotate(-25deg); }
+            60% { opacity: 1; transform: scale(1.18); }
+            100% { transform: none; }
+        }
 
         /* Unrated, or a problem before any numbers arrived: just the words. */
         html.empty .sub, html.empty .bar, html.empty .side { display: none; }
@@ -154,15 +200,20 @@
 </head>
 <body>
     <div class="overlay-container" id="card">
+        <div class="glow" id="glow"></div>
         <img class="rank-icon" id="rankIcon" alt="">
         <div class="info">
-            <div class="rank-text" id="rankText">Loading</div>
+            <div class="rank-text" id="rankText"></div>
             <div class="sub" id="sub"></div>
             <div class="bar"><div class="bar-fill" id="barFill"></div></div>
         </div>
-        <div class="side">
-            <div><span id="todayLabel">Today</span> <b id="todayVal">+0 RR</b></div>
-            <div class="wl-line">W/L <b id="wl"></b></div>
+        <div class="side" id="side">
+            <div class="lines">
+                <div><span id="todayLabel"></span> <b id="todayVal"></b></div>
+                <div class="wl-line"><span id="wlLabel"></span> <b id="wl"></b></div>
+                <div class="last" id="last"></div>
+            </div>
+            <div class="delta" id="delta"></div>
         </div>
         <button class="reset" id="resetBtn" type="button" title="Start counting today's RR and wins from now">Reset</button>
     </div>
@@ -203,6 +254,7 @@
             root.classList.toggle('no-icon', q.get('icon') === '0');
             root.classList.toggle('outline', q.get('outline') === '1');
             root.classList.toggle('no-wl', !cfg.wl);
+            root.classList.toggle('no-last', !cfg.last);
             root.classList.toggle('session', cfg.since === 'session');
             if (cfg.color) setAccent(cfg.color);
 
@@ -215,59 +267,193 @@
                     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
                 });
             }
-            function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+            // Words. The engine speaks English, so Portuguese (the default, lang=en
+            // turns it off) translates rank names and messages here.
+            var en = cfg.lang === 'en';
+            root.lang = en ? 'en' : 'pt-BR';
+            var RANKS = {
+                Iron: 'Ferro', Bronze: 'Bronze', Silver: 'Prata', Gold: 'Ouro', Platinum: 'Platina', Diamond: 'Diamante',
+                Ascendant: 'Ascendente', Immortal: 'Imortal', Radiant: 'Radiante', Unrated: 'Sem elo'
+            };
+            var ERRORS = [
+                [/allowed to use the proxy/, 'este site n\u00e3o tem permiss\u00e3o para usar o Worker'],
+                [/^no Valorant account/, 'nenhuma conta com esse Riot ID nesta regi\u00e3o, confira o nome, a tag e a regi\u00e3o'],
+                [/^stats service is busy/, 'servi\u00e7o de dados ocupado, tentando de novo em instantes'],
+                [/^no Riot ID in the link/, 'link sem Riot ID, crie um na p\u00e1gina de configura\u00e7\u00e3o'],
+                [/remake your link/, 'Riot ID ou regi\u00e3o inv\u00e1lidos, refa\u00e7a o link na p\u00e1gina de configura\u00e7\u00e3o'],
+                [/timed out/, 'a conex\u00e3o demorou demais, tentando de novo'],
+                [/couldn't reach/i, 'sem conex\u00e3o com o servi\u00e7o de dados, tentando de novo'],
+                [/^starting up$/, 'carregando']
+            ];
+            function rankName(name) {
+                return en ? name : String(name).replace(/^\w+/, function (w) { return RANKS[w] || w; });
+            }
+            function errorText(e) {
+                if (en || !e) return e || '';
+                for (var i = 0; i < ERRORS.length; i++) if (ERRORS[i][0].test(e)) return ERRORS[i][1];
+                return 'erro no servi\u00e7o de dados: ' + e;
+            }
+            function gamesLeft(n) {
+                if (en) return n + (n === 1 ? ' more ranked game' : ' more ranked games') + ' to get a rank';
+                return (n === 1 ? 'falta 1 partida ranqueada' : 'faltam ' + n + ' partidas ranqueadas') + ' para ter um elo';
+            }
+
+            // Shrinks the card a little when a long rank name wouldn't fit the source.
+            function fit() {
+                var card = $('card');
+                card.style.zoom = '';
+                var room = window.innerWidth - 32, w = card.offsetWidth;
+                if (room > 0 && w > room) card.style.zoom = String(Math.floor(room / w * 1000) / 1000);
+            }
+
+            // The rank, with the RR and today's change it's given (an animation
+            // counts through them).
+            function drawRank(d) {
+                root.classList.toggle('top', d.top);
+                root.classList.toggle('placed', !!d.leaderboard);
+                if (!cfg.color && d.color) setAccent(d.color);
+                if (icon.getAttribute('src') !== d.icon) icon.setAttribute('src', d.icon);
+                $('rankText').textContent = d.leaderboard ? '#' + d.leaderboard : rankName(d.tier_name);
+            }
+            function drawNumbers(d, rr, change) {
+                var v = $('todayVal');
+                v.textContent = (change < 0 ? '-' : '+') + Math.abs(change) + ' RR';
+                v.className = 'session-' + (change > 0 ? 'pos' : change < 0 ? 'neg' : 'zero');
+                var have = '<b>' + rr.toLocaleString(en ? 'en-US' : 'pt-BR') + ' RR</b>';
+                if (d.leaderboard) {
+                    $('sub').innerHTML = esc(rankName(d.tier_name)) + ' \u00b7 ' + have;
+                } else if (d.top) {
+                    $('sub').innerHTML = have;
+                } else {
+                    var left = 100 - rr;
+                    $('barFill').style.width = rr + '%';
+                    $('sub').innerHTML = have + ' \u00b7 ' + (en ? left + ' to ' : (left === 1 ? 'falta ' : 'faltam ') + left + ' para ')
+                        + esc(rankName(d.next_name));
+                }
+            }
+            function drawGames(d) {
+                $('todayLabel').textContent = en || d.window_label !== 'Today' ? d.window_label : 'Hoje';
+                $('wlLabel').textContent = en ? 'W/L' : 'V/D';
+                // Wins-losses, and draws only when there are any.
+                $('wl').textContent = d.wins + '-' + d.losses + (d.draws ? '-' + d.draws : '');
+                $('last').innerHTML = d.recent.slice().reverse().map(function (g) { return '<i class="' + g.result + '"></i>'; }).join('');
+            }
+
+            /*
+             * A game ended since the last drawing: count the RR from the old
+             * numbers to the new ones. A new rank fills (or empties) the old bar
+             * first, then carries on in the new one.
+             */
+            var shown = null, playing = false;
+            function restart(el, cls) {
+                el.classList.remove('win', 'loss', 'up', 'play');
+                void el.offsetWidth;
+                if (cls) el.classList.add(cls);
+            }
+            function count(from, to, ms, step, done) {
+                var t0 = performance.now();
+                requestAnimationFrame(function tick(now) {
+                    var p = Math.max(0, Math.min(1, (now - t0) / ms)), e = 1 - Math.pow(1 - p, 3);
+                    step(Math.round(from + (to - from) * e), e);
+                    if (p < 1) requestAnimationFrame(tick); else done();
+                });
+            }
+            function animate(from, to, delta, result) {
+                playing = true;
+                var tone = delta > 0 ? 'win' : delta < 0 ? 'loss' : result === 'draw' ? '' : result;
+                $('delta').textContent = (delta < 0 ? '-' : '+') + Math.abs(delta);
+                restart($('delta'), tone);
+                restart($('side'), 'play');
+                restart($('glow'), tone);
+                drawGames(to);
+                var a = from.rr_change, b = to.rr_change;
+                function done() { playing = false; render(); }
+                if (from.tier === to.tier || (from.top && to.top)) {
+                    drawRank(to);
+                    if (to.tier > from.tier) { restart(icon, 'up'); restart($('glow'), 'up'); }
+                    fit();
+                    count(from.rr, to.rr, 1200, function (rr, e) { drawNumbers(to, rr, Math.round(a + (b - a) * e)); }, done);
+                    return;
+                }
+                var up = to.tier > from.tier, edge = up ? 100 : 0, mid = Math.round((a + b) / 2);
+                drawRank(from);
+                count(from.rr, from.top && up ? from.rr : edge, 900, function (rr, e) {
+                    drawNumbers(from, rr, Math.round(a + (mid - a) * e));
+                }, function () {
+                    drawRank(to);
+                    fit();
+                    if (up) { restart(icon, 'up'); restart($('glow'), 'up'); }
+                    count(100 - edge, to.rr, 900, function (rr, e) { drawNumbers(to, rr, Math.round(mid + (b - mid) * e)); }, done);
+                });
+            }
 
             function render() {
+                if (playing) return;   // it draws the latest numbers when it ends
                 var d = overlay.view();
                 var err = $('errorText');
-                err.textContent = d.error || '';
+                err.textContent = errorText(d.error);
                 err.hidden = !d.error;
 
                 if (!d.ok) {
                     root.classList.add('empty');
                     root.classList.remove('top', 'placed');
-                    $('rankText').textContent = d.error === 'starting up' ? 'Loading' : 'No data';
+                    $('rankText').textContent = d.error === 'starting up' ? (en ? 'Loading' : 'Carregando') : (en ? 'No data' : 'Sem dados');
                     icon.style.display = 'none';
                     return;
                 }
                 root.classList.toggle('empty', !d.tier);
-                root.classList.toggle('top', d.top);
-                if (!cfg.color && d.color) setAccent(d.color);
-
                 icon.style.display = '';
-                if (icon.getAttribute('src') !== d.icon) icon.setAttribute('src', d.icon);
 
-                root.classList.toggle('placed', !!d.leaderboard);
-                $('rankText').textContent = d.leaderboard ? '#' + d.leaderboard : d.tier_name;
-
+                var before = shown;
+                shown = d;
                 if (!d.tier) {
                     // Unrated: how many placement games are left, if HenrikDev says.
-                    var left = d.games_needed;
-                    err.textContent = d.error || (left ? plural(left, 'more ranked game', 'more ranked games') + ' to get a rank' : '');
-                    err.hidden = !err.textContent;
+                    drawRank(d);
+                    if (!d.error && d.games_needed) {
+                        err.textContent = gamesLeft(d.games_needed);
+                        err.hidden = false;
+                    }
                     return;
                 }
 
-                $('todayLabel').textContent = d.window_label;
-                var v = $('todayVal');
-                v.textContent = (d.rr_change < 0 ? '-' : '+') + Math.abs(d.rr_change) + ' RR';
-                v.className = 'session-' + (d.rr_change > 0 ? 'pos' : d.rr_change < 0 ? 'neg' : 'zero');
-
-                var rr = '<b>' + d.rr.toLocaleString('en-US') + ' RR</b>';
-                if (d.leaderboard) {
-                    $('sub').innerHTML = esc(d.tier_name) + ' \u00b7 ' + rr;
-                } else if (d.top) {
-                    $('sub').innerHTML = rr;
-                } else {
-                    $('barFill').style.width = d.progress + '%';
-                    $('sub').innerHTML = rr + ' \u00b7 ' + d.rr_to_next + ' to ' + esc(d.next_name);
+                if (cfg.anim && before && before.tier) {
+                    var last = before.recent.length ? before.recent[0].t : 0;
+                    var fresh = last ? d.recent.filter(function (g) { return g.t > last; }) : d.recent.slice(0, 1);
+                    if (fresh.length) {
+                        animate(before, d, fresh.reduce(function (n, g) { return n + g.rr; }, 0), fresh[0].result);
+                        return;
+                    }
                 }
-
-                // Wins-losses, and draws only when there are any.
-                $('wl').textContent = d.wins + '-' + d.losses + (d.draws ? '-' + d.draws : '');
+                drawRank(d);
+                drawNumbers(d, d.rr, d.rr_change);
+                drawGames(d);
+                fit();
             }
 
+            // For the setup page: plays a 'win', 'loss' or 'up' that ends on the
+            // current numbers, without changing any of them.
+            overlay.testAnimation = function (kind) {
+                var to = overlay.view();
+                if (playing || !to.ok || !to.tier) return;
+                var gain = kind === 'loss' ? -17 : 21, from = Object.assign({}, to), old = RankedEngine.tierInfo(to.tier - 1);
+                if (kind === 'up' && old) {
+                    Object.assign(from, {
+                        tier: old.id, tier_name: old.name, color: old.color, icon: old.icon, top: old.top,
+                        leaderboard: null, next_name: to.tier_name, rr: old.top ? Math.max(0, to.rr - gain) : 85
+                    });
+                    if (!old.top && !to.top) gain = 15 + to.rr;
+                } else {
+                    from.rr = Math.max(0, to.top ? to.rr - gain : Math.min(100, to.rr - gain));
+                    gain = to.rr - from.rr;
+                }
+                from.rr_change = to.rr_change - gain;
+                animate(from, to, gain, kind === 'loss' ? 'loss' : 'win');
+            };
+
             $('resetBtn').addEventListener('click', function () { overlay.resetSession(); });
+            window.addEventListener('resize', fit);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
             overlay.onUpdate(render);
             render();
         })();

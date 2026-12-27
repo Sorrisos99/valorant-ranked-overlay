@@ -42,6 +42,7 @@
   var FIRST_LOAD_RETRY_MS = [5000, 10000, 20000, 30000, 60000];
   // A gap this long between games starts a new session.
   var SESSION_GAP_MS = 3 * 60 * 60 * 1000;
+  var RECENT_GAMES = 5;
   var WINDOW_MS = { '12h': 12 * 3600 * 1000, '24h': 24 * 3600 * 1000 };
   var WINDOW_LABEL = { session: 'Today', '12h': '12h', '24h': '24h' };
 
@@ -138,6 +139,9 @@
       refreshMs: refreshMs,
       color: /^[0-9a-fA-F]{6}$/.test(hex) ? '#' + hex.toLowerCase() : null,
       wl: q.get('wl') !== '0',
+      last: q.get('last') !== '0',
+      anim: q.get('anim') !== '0',
+      lang: String(q.get('lang') || '').toLowerCase() === 'en' ? 'en' : 'pt',
       demo: demoTier,
       proxy: proxy
     };
@@ -185,14 +189,19 @@
 
   // A game that gained RR is a win and one that lost RR a loss. A loss that
   // rank protection turned into +0 is still a loss; any other +0 is a draw.
+  function gameResult(g) {
+    return g.rr > 0 ? 'win' : (g.rr < 0 || g.prot) ? 'loss' : 'draw';
+  }
+
   function countGames(games, from) {
     var c = { rr: 0, wins: 0, losses: 0, draws: 0, games: 0 };
     games.forEach(function (g) {
       if (g.t <= from) return;
       c.games++;
       c.rr += g.rr;
-      if (g.rr > 0) c.wins++;
-      else if (g.rr < 0 || g.prot) c.losses++;
+      var r = gameResult(g);
+      if (r === 'win') c.wins++;
+      else if (r === 'loss') c.losses++;
       else c.draws++;
     });
     return c;
@@ -231,7 +240,11 @@
       wins: count.wins,
       losses: count.losses,
       draws: count.draws,
-      games: count.games
+      games: count.games,
+      // The last five games whatever the window, newest first.
+      recent: games.slice(0, RECENT_GAMES).map(function (g) {
+        return { t: g.t, rr: g.rr, result: gameResult(g) };
+      })
     };
     // Below Immortal a rank is 100 RR, so the bar is the RR itself.
     if (tier && !tier.top) {

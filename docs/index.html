@@ -630,6 +630,14 @@
                 <button type="button" data-val="24h" title="The last 24 hours">Last 24h</button>
               </div>
             </div>
+            <div class="bar-group" id="play-group">
+              <span class="bar-label">Try the animation</span>
+              <div class="seg" id="play" role="group" aria-label="Try the animation">
+                <button type="button" data-val="win">Win</button>
+                <button type="button" data-val="loss">Loss</button>
+                <button type="button" data-val="up">Rank up</button>
+              </div>
+            </div>
             <label class="bar-group" id="demo-group">
               <span class="bar-label">Demo rank</span>
               <select id="demo-tier" aria-label="Demo rank"></select>
@@ -672,6 +680,15 @@
               <label class="check-line"><input id="icon" type="checkbox" /> Show the rank icon</label>
               <label class="check-line"><input id="outline" type="checkbox" /> Outline in the accent colour</label>
               <label class="check-line"><input id="wl" type="checkbox" /> Show wins and losses</label>
+              <label class="check-line"><input id="last" type="checkbox" /> Show the last 5 games</label>
+              <label class="check-line"><input id="anim" type="checkbox" /> Animate when a game ends</label>
+            </div>
+            <div class="field">
+              <span>Overlay language</span>
+              <div class="seg" data-seg="lang" role="group" aria-label="Overlay language">
+                <button type="button" data-val="pt">Português</button>
+                <button type="button" data-val="en">English</button>
+              </div>
             </div>
           </div>
 
@@ -750,7 +767,7 @@
       </p>
     </footer>
 
-    <script src="./engine.js?v=2cb5cae871"></script>
+    <script src="./engine.js?v=c9da6765f0"></script>
     <script>if (!window.RankedEngine) { var n = 0; try { n = +sessionStorage.getItem('vro-reloads') || 0; sessionStorage.setItem('vro-reloads', n + 1); } catch (e) {} setTimeout(function () { location.reload(); }, Math.min(60000, 5000 * Math.pow(2, n))); } else { try { sessionStorage.removeItem('vro-reloads'); } catch (e) {} }</script>
     <script>
       (function () {
@@ -769,7 +786,7 @@
           riotId: '', region: 'na',
           color: '',            // '' = the rank's own colour
           customColor: '#ff4655',
-          round: 50, bg: 84, icon: true, outline: false, wl: true,
+          round: 50, bg: 84, icon: true, outline: false, wl: true, last: true, anim: true, lang: 'pt',
           since: 'session', refresh: '120',
           demoTier: 19, previewBg: 'checker',
         };
@@ -803,6 +820,7 @@
         if (['session', '12h', '24h'].indexOf(state.since) < 0) state.since = 'session';
         if (['120', '300', '600'].indexOf(String(state.refresh)) < 0) state.refresh = '120';
         if (!RankedEngine.tierInfo(state.demoTier)) state.demoTier = 19;
+        if (state.lang !== 'en') state.lang = 'pt';
         state.round = pct(state.round, DEFAULTS.round);
         state.bg = pct(state.bg, DEFAULTS.bg);
         state.color = hexOrEmpty(state.color);
@@ -835,6 +853,9 @@
           if (!state.icon) p.set('icon', '0');
           if (state.outline) p.set('outline', '1');
           if (!state.wl) p.set('wl', '0');
+          if (!state.last) p.set('last', '0');
+          if (!state.anim) p.set('anim', '0');
+          if (state.lang === 'en') p.set('lang', 'en');
           return p;
         }
 
@@ -1084,8 +1105,13 @@
         });
         $('round').addEventListener('input', function (e) { state.round = pct(e.target.value, DEFAULTS.round); changed(); });
         $('bg').addEventListener('input', function (e) { state.bg = pct(e.target.value, DEFAULTS.bg); changed(); });
-        ['icon', 'outline', 'wl'].forEach(function (k) {
+        ['icon', 'outline', 'wl', 'last', 'anim'].forEach(function (k) {
           $(k).addEventListener('change', function (e) { state[k] = e.target.checked; changed(); });
+        });
+        $('play').addEventListener('click', function (e) {
+          var btn = e.target.closest('button');
+          if (!btn || !current) return;
+          try { current.contentWindow.RankedOverlay.testAnimation(btn.getAttribute('data-val')); } catch (err) { /* still loading */ }
         });
 
         // Loads every setting from an overlay link made here before.
@@ -1106,6 +1132,9 @@
           state.icon = q.get('icon') !== '0';
           state.outline = q.get('outline') === '1';
           state.wl = q.get('wl') !== '0';
+          state.last = q.get('last') !== '0';
+          state.anim = q.get('anim') !== '0';
+          state.lang = q.get('lang') === 'en' ? 'en' : 'pt';
           return true;
         }
 
@@ -1222,6 +1251,9 @@
           $('icon').checked = !!state.icon;
           $('outline').checked = !!state.outline;
           $('wl').checked = !!state.wl;
+          $('last').checked = !!state.last;
+          $('anim').checked = !!state.anim;
+          $('play-group').hidden = !state.anim;
           document.querySelectorAll('[data-show-since]').forEach(function (el) {
             el.hidden = el.getAttribute('data-show-since') !== state.since;
           });

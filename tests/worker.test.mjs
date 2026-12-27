@@ -50,7 +50,7 @@ test.afterEach(() => { Date.now = realNow; });
 test('answers a player with their MMR and history, and the key stays server-side', async () => {
   const w = await loadWorker();
   const calls = fakeHenrik({ mmr: [ok('mmr-diamond')], history: [ok('history-diamond')] });
-  const r = await get(w, '/player/eu/Henrik3/VALO', { origin: 'https://fwsoapy.github.io' });
+  const r = await get(w, '/player/eu/Henrik3/VALO', { origin: 'https://sorrisos99.github.io' });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*');
   const body = await r.json();
@@ -91,7 +91,7 @@ test('turns away other sites, bad routes and bad Riot IDs without calling Henrik
   assert.match((await noKey.json()).error, /HENRIK_API_KEY/);
   const post = await w.fetch(new Request('https://proxy.example/player/eu/Henrik3/VALO', { method: 'POST' }), { HENRIK_API_KEY: KEY });
   assert.equal(post.status, 405);
-  const pre = await w.fetch(new Request('https://proxy.example/player/eu/Henrik3/VALO', { method: 'OPTIONS', headers: { Origin: 'https://fwsoapy.github.io' } }), {});
+  const pre = await w.fetch(new Request('https://proxy.example/player/eu/Henrik3/VALO', { method: 'OPTIONS', headers: { Origin: 'https://sorrisos99.github.io' } }), {});
   assert.equal(pre.status, 204);
 });
 

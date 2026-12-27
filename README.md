@@ -65,7 +65,8 @@ Everything is on the setup page, and the link it gives you remembers all of it.
 | **Accent colour** | Your rank's colour (the default), a swatch, or any custom colour. |
 | **Corner rounding** | From sharp corners to fully round. |
 | **Background** | How solid the card is. Below 40% the text gets a shadow so it stays readable over gameplay. |
-| **Card** | Show or hide the rank icon, add an outline, show or hide wins and losses. |
+| **Card** | Show or hide the rank icon, wins and losses, and the last 5 games; add an outline; turn the end-of-game animation on or off. |
+| **Overlay language** | Portuguese (the default) or English. |
 | **RR change** | **Today** (the default, see above), **Last 12h** or **Last 24h**. |
 | **Update speed** | Auto checks every 2 minutes while you're live. You can slow it to every 5 or 10 minutes. |
 | **Preview background** | Only changes the setup page preview (transparent, gameplay or green screen). Your stream sees a transparent overlay. |
